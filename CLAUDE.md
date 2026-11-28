@@ -1,0 +1,75 @@
+# Filmclub
+
+Kleine private Web-App für ca. 5–10 Freunde: Filme über TMDB suchen, mit 1–10 Punkten
+bewerten, kommentieren. Auf jeder Filmseite stehen alle Bewertungen mit Durchschnitt.
+Getrennt vom Projekt „Sofa-Kino", darf aber dessen Look übernehmen
+(Farbwerte und Stilmittel aus dessen `styles.css`: Schwarz, `#1c1c1e`/`#2c2c2e`-Flächen,
+Systemschrift, weiche Verläufe).
+
+Das Repository ist **öffentlich** — alles hier ist für jeden lesbar.
+
+## Entscheidungen (Ben kann sie ändern)
+
+- **Frontend:** reines HTML, CSS, JavaScript mit ES-Modulen, kein Framework, kein
+  Build-Schritt. Mobile first (ca. 390 px), danach sauber auf Desktop. Veröffentlichung
+  über GitHub Pages. Supabase-Client per CDN-Import (feste Version).
+- **Stil:** dunkel, ruhig, hochwertig, Apple-TV-Ästhetik ohne Logo und Markenelemente.
+  Große abgerundete Karten, weiche Verläufe, Systemschriftstapel (keine externen
+  Schriften), `prefers-reduced-motion`, guter Kontrast, touchfreundliche Buttons,
+  `noindex`-Meta-Tag.
+- **Backend:** Supabase (Free Tier), Region Frankfurt. Anmeldung per Magic Link.
+  Öffentliche Registrierung aus; Ben lädt Freunde im Dashboard per E-Mail ein.
+- **Tabellen:** `profiles` (id → auth.users, display_name, created_at) ·
+  `ratings` (id, user_id, tmdb_id, score 1–10, comment, has_spoiler, created_at,
+  updated_at; eindeutig je user_id + tmdb_id) · `watchlist` (user_id, tmdb_id, added_at).
+  Nur TMDB-IDs, nie Titel, Poster oder Beschreibungen.
+- **RLS:** nur eingeloggte Mitglieder lesen; jeder legt, ändert, löscht nur eigene Zeilen.
+  Migrationen als SQL in `supabase/migrations/`.
+- **TMDB:** nur über die Edge Function `tmdb-proxy`; der Read-Access-Token liegt als
+  Supabase Secret. Nur eingeloggte Nutzer, feste Endpunktliste (`search/movie`,
+  `movie/{id}`), `language=de-DE`, Antwort nur mit `id, title, original_title,
+  release_date, runtime, genres, poster_path, overview`, einfache Missbrauchsbegrenzung.
+  Der Browser fragt nie TMDB direkt.
+- **Poster:** zur Laufzeit von `https://image.tmdb.org/t/p/w342`, `loading="lazy"`.
+  Footer unter „Über diese Seite": „This product uses the TMDB API but is not endorsed or
+  certified by TMDB." Das offizielle TMDB-Logo lädt Ben selbst herunter (Platzhalter
+  anlegen). Keine Werbung, nicht kommerziell.
+
+## Funktionen (Reihenfolge)
+
+1. Magic-Link-Anmeldung, danach einmalig Anzeigename wählen
+2. Filmsuche (Trefferkarten: Poster, Titel, Jahr)
+3. Filmseite: Poster, Titel, Jahr, Laufzeit, Genres, eigene Bewertung + Kommentar
+   (Schalter „enthält Spoiler"), darunter alle Bewertungen mit Name, Punkten, Kommentar
+   und Durchschnitt; Spoiler-Kommentare zugeklappt
+4. Startseite: „Zuletzt bewertet" (Feed aller Freunde) und „Meine Merkliste"
+5. Profil: eigene Bewertungen, Anzeigename ändern, „Konto und alle meine Daten löschen"
+6. **Später, nicht jetzt:** Abstimmung über den nächsten Filmabend
+
+## Regeln
+
+- **Keine Zugangsdaten** in Dateien, Commits oder im Chat. `service_role`-Schlüssel und
+  TMDB-Token tauchen nirgends im Repo oder Chat auf. Nur Supabase-URL und öffentlicher
+  `anon`-Schlüssel dürfen in `config.js` stehen (Sicherheit läuft über RLS).
+- `.gitignore`: `.env`, `node_modules`, `supabase/.temp`.
+- Keine Tracker, keine Analyse-Dienste, keine eingebetteten Fremdinhalte außer den
+  TMDB-Postern. Kein Fremd-CDN außer dem Supabase-Client.
+- Kurze Datenschutzerklärung als Seite (Zweck, Daten, Supabase und TMDB als
+  Dienstleister, Löschung). Ben lässt sie später prüfen — im Entwurf so kennzeichnen.
+- Zugriffsregeln mit zwei Test-Nutzern testen und das Ergebnis zeigen.
+- Bibliotheken und APIs (Supabase-Client, Edge Functions, TMDB) vor der Nutzung in der
+  aktuellen Dokumentation prüfen, nicht aus dem Gedächtnis coden.
+
+## Arbeitsweise
+
+Vier Phasen, nach jeder stoppen, zeigen, was gebaut ist, und Ben genau sagen, welche
+Schritte er selbst im Dashboard oder Terminal ausführt:
+
+1. Datenbank und Regeln
+2. TMDB-Proxy
+3. Oberfläche (Funktionen 1–5)
+4. Datenschutzseite, README, Veröffentlichung
+
+Ben ist kein Programmierer: Skripte und Befehle in einfacher Sprache erklären (was,
+warum, Annahmen), Terminal-Befehle fertig mit absoluten Pfaden in Anführungszeichen
+liefern. Ausgaben und Oberfläche vor „erledigt" selbst prüfen. Commits nur auf Ansage.
