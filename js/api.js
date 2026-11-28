@@ -127,6 +127,7 @@ async function proxy(body) {
     const status = error.context?.status;
     if (status === 429) throw new AppFehler("limit", "Zu viele Abrufe. Bitte in einer Minute noch einmal versuchen.");
     if (status === 401) throw new AppFehler("login", "Bitte neu anmelden.");
+    if (status === 404) throw new AppFehler("nicht_gefunden", "Nicht gefunden.");
     console.error("tmdb-proxy:", status, error.message);
     throw new AppFehler("dienst", "Die Filmdaten sind gerade nicht erreichbar.");
   }
@@ -163,6 +164,30 @@ export async function filme(ids) {
     }
   }
   return karte;
+}
+
+/**
+ * Ein Film mit Besetzung (cast) und Regie (directors) für die Filmseite, oder null, wenn TMDB
+ * ihn nicht kennt. Kann der Proxy die Besetzung nicht liefern (z. B. noch die ältere Version
+ * ohne diese Anfrage), erscheint der Film ohne Besetzung statt einer Fehlerseite.
+ */
+export async function filmDetail(id) {
+  const schluessel = `fc:detail:${id}`;
+  try {
+    const r = JSON.parse(localStorage.getItem(schluessel));
+    if (r && Date.now() - r.t < FILM_TTL_MS && r.v?.id === id) return r.v;
+  } catch { /* neu laden */ }
+
+  try {
+    const film = await proxy({ action: "movie", id });
+    try { localStorage.setItem(schluessel, JSON.stringify({ t: Date.now(), v: film })); } catch { /* egal */ }
+    return film;
+  } catch (e) {
+    if (e.art === "nicht_gefunden") return null;
+    if (e.art !== "dienst") throw e;
+    console.warn("Besetzung nicht verfügbar, zeige den Film ohne:", e.message);
+    return (await filme([id])).get(id) ?? null;
+  }
 }
 
 // ------------------------------------------------------------------ Bewertungen

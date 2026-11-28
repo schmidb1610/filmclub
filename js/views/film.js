@@ -1,17 +1,16 @@
 // Filmclub · Filmseite: Film, eigene Bewertung, Bewertungen aller Freunde mit Durchschnitt
 import { h } from "../dom.js";
 import {
-  filme, bewertungenZuFilm, istGemerkt, merken, entmerken,
+  filmDetail, bewertungenZuFilm, istGemerkt, merken, entmerken,
   bewertungSpeichern, bewertungLoeschen, meldung,
 } from "../api.js";
-import { poster, jahr, laufzeit, punkte, durchschnitt, formatDurchschnitt, formatDatum, vor } from "../ui.js";
+import { poster, personKarte, jahr, laufzeit, punkte, durchschnitt, formatDurchschnitt, formatDatum, vor } from "../ui.js";
 
 const MAX_KOMMENTAR = 2000;
 
 export async function filmSeite([idText], ctx) {
   const id = Number(idText);
-  const [karte, geladen, gemerkt0] = await Promise.all([filme([id]), bewertungenZuFilm(id), istGemerkt(id)]);
-  const film = karte.get(id);
+  const [film, geladen, gemerkt0] = await Promise.all([filmDetail(id), bewertungenZuFilm(id), istGemerkt(id)]);
 
   if (!film) {
     return h("div", { class: "page-head" },
@@ -49,7 +48,11 @@ export async function filmSeite([idText], ctx) {
   });
   zeichneMerkKnopf();
 
-  const fakten = [jahr(film), laufzeit(film.runtime)].filter(Boolean);
+  const fakten = [
+    jahr(film),
+    laufzeit(film.runtime),
+    film.directors?.length ? `Regie: ${film.directors.join(", ")}` : "",
+  ].filter(Boolean);
   const kopf = h("section", { class: "card hero-card", "aria-labelledby": "film-titel" },
     h("div", { class: "hero" },
       poster(film),
@@ -205,6 +208,12 @@ export async function filmSeite([idText], ctx) {
   return h("div", {},
     h("div", { class: "page-head" }, h("a", { class: "help", href: "#/suche", text: "← Zur Suche" })),
     kopf,
+    film.cast?.length
+      ? h("section", { class: "card stack", "aria-labelledby": "h-cast" },
+        h("h2", { id: "h-cast", text: "Besetzung" }),
+        h("div", { class: "cast", role: "list", "aria-label": "Darsteller" }, film.cast.map(personKarte)),
+      )
+      : null,
     h("div", { class: "stack two" },
       h("section", { class: "card", "aria-labelledby": "h-meine" },
         h("h2", { id: "h-meine", text: "Meine Bewertung" }),

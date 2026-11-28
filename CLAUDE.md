@@ -73,3 +73,23 @@ Schritte er selbst im Dashboard oder Terminal ausführt:
 Ben ist kein Programmierer: Skripte und Befehle in einfacher Sprache erklären (was,
 warum, Annahmen), Terminal-Befehle fertig mit absoluten Pfaden in Anführungszeichen
 liefern. Ausgaben und Oberfläche vor „erledigt" selbst prüfen. Commits nur auf Ansage.
+
+## Stand (2026-11-28)
+
+- Phase 1 bis 3 fertig, abgenommen und committet. **Phase 4 offen:** Datenschutzseite
+  (`datenschutz.html` ist im Footer schon verlinkt), README, Veröffentlichung auf GitHub Pages
+  (`https://schmidb1610.github.io/filmclub/`), eigener Mailserver (Brevo) vor dem Einladen der
+  Freunde. Der eingebaute Supabase-Mailserver liefert nur an Teammitglieder (2 Mails pro Stunde).
+- Jetzt: laufende Verbesserungen an Aussehen und Funktionen in kleinen Schritten. Jede Änderung:
+  Tests laufen lassen, Oberfläche ansehen, danach Commit auf Ansage.
+- **Supabase-CLI 3.4.0:** `db push` und `secrets set` brauchen `--remote` bzw. nutzen das verknüpfte
+  Projekt; Bereitstellen ohne Docker mit `supabase functions deploy tmdb-proxy --use-api`.
+  Konfiguration liegt in `supabase/config.jsonc`.
+- **Proxy `tmdb-proxy`** kennt drei Anfragen: `search`, `movies` (bis 20 IDs, für Feed und Listen)
+  und `movie` (ein Film mit Besetzung und Regie über `append_to_response=credits`). Jede neue
+  Anfrageart braucht Eingabeprüfung, Feldauswahl, Tests und eine neue Bereitstellung der Funktion.
+- **Tests:** `deno test --allow-net --allow-env supabase/tests/tmdb_proxy_test.ts` (Proxy),
+  `supabase/tests/zugriffsregeln_test.sql` im SQL Editor (Datenbank, 38 Prüfungen),
+  `cd tests/ui && npm install && npm test` (Oberfläche im Browser mit nachgebautem Backend).
+- Anmeldung nutzt den impliziten Magic-Link-Ablauf (funktioniert auch über Browsergrenzen).
+  Bewertungen werden nie per Upsert geschrieben (Spaltenrechte): anlegen oder ändern, nie beides.

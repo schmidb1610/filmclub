@@ -40,6 +40,13 @@ const FILME = {
   604: { id: 604, title: "Matrix Reloaded", original_title: "The Matrix Reloaded", release_date: "2003-05-15", runtime: 138, genres: ["Action"], poster_path: "/reloaded.jpg", overview: "" },
   27205: { id: 27205, title: "Inception", original_title: "Inception", release_date: "2010-07-15", runtime: 148, genres: ["Thriller"], poster_path: null, overview: "Träume im Traum." },
 };
+const NAMEN = ["Keanu Reeves", "Laurence Fishburne", "Carrie-Anne Moss", "Hugo Weaving", "Joe Pantoliano", "Marcus Chong", "Julian Arahanga", "Matt Doran", "Belinda McClory", "Anthony Ray Parker", "Paul Goddard", "Robert Taylor"];
+const BESETZUNG = {
+  603: {
+    cast: NAMEN.map((name, i) => ({ id: 100 + i, name, character: ["Neo", "Morpheus", "Trinity", "Agent Smith"][i] ?? `Rolle ${i}`, profile_path: i === 1 ? null : `/person${i}.jpg` })),
+    directors: ["Lana Wachowski", "Lilly Wachowski"],
+  },
+};
 const kurz = ({ id, title, original_title, release_date, poster_path, overview }) => ({ id, title, original_title, release_date, poster_path, overview });
 
 function neueDb({ profil }) {
@@ -103,6 +110,12 @@ async function neuerKontext(browser, { eingeloggt = true, profil = true, viewpor
         const q = body.query.toLowerCase();
         const alle = Object.values(FILME).filter((f) => f.title.toLowerCase().includes(q) || f.original_title.toLowerCase().includes(q));
         return json(route, 200, { page: body.page, total_pages: body.page === 1 && q === "matrix" ? 2 : 1, results: alle.map(kurz) });
+      }
+      if (body.action === "movie") {
+        if (log.movieStatus) return json(route, log.movieStatus, { error: "x" });
+        const f = FILME[body.id];
+        if (!f) return json(route, 404, { error: "Film nicht gefunden" });
+        return json(route, 200, { ...f, ...(BESETZUNG[body.id] ?? { cast: [], directors: [] }) });
       }
       const movies = body.ids.filter((i) => FILME[i]).map((i) => FILME[i]);
       return json(route, 200, { movies, missing: body.ids.filter((i) => !FILME[i]), failed: [] });
@@ -307,6 +320,23 @@ await fall("Filmseite: Daten, Durchschnitt, Spoiler zugeklappt, bewerten (XSS-si
   await seite.getByText("Originaltitel: The Matrix").waitFor();
   await seite.getByText("2 Std. 16 Min.").waitFor();
   await seite.getByText("Science Fiction").first().waitFor();
+  await seite.getByRole("heading", { name: "Besetzung" }).waitFor();
+  assert.equal(await seite.locator(".person").count(), 12);
+  await seite.locator("#h-cast").scrollIntoViewIfNeeded();
+  await seite.locator("#h-cast").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await seite.waitForTimeout(500);
+  await seite.screenshot({ path: `${SHOTS}/12-besetzung-mobil.png` });
+  await seite.setViewportSize({ width: 1280, height: 900 });
+  await seite.locator("#film-titel").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await seite.waitForTimeout(500);
+  await seite.screenshot({ path: `${SHOTS}/13-besetzung-desktop.png` });
+  await seite.setViewportSize({ width: 390, height: 844 });
+
+  await seite.getByText("Regie: Lana Wachowski, Lilly Wachowski").waitFor();
+  assert.match(await seite.locator(".person").first().innerText(), /Keanu Reeves[\s\S]*Neo/);
+  assert.equal(await seite.locator(".person .initialen").first().innerText(), "LF", "Initialen, wenn kein Foto da ist");
+  assert.equal(await seite.locator(".person img").count(), 11);
+  assert.equal(log.proxy.filter((p) => p.body.action === "movie").length, 1, "eine Anfrage für Film und Besetzung");
   await seite.getByText("Durchschnitt aus 2 Bewertungen").waitFor();
   assert.equal(await seite.locator(".avg .big").innerText(), "7,5");
   await seite.getByText("Ganz stark!").waitFor();
@@ -367,6 +397,27 @@ await fall("Filmseite: Daten, Durchschnitt, Spoiler zugeklappt, bewerten (XSS-si
   await seite.screenshot({ path: `${SHOTS}/09-film-desktop.png`, fullPage: true });
   ohneFehler(log);
   await ctx.close();
+});
+
+await fall("Filmseite ohne Besetzung (Inception) und mit älterem Proxy (400) bleibt benutzbar", async () => {
+  {
+    const { ctx, seite, log } = await neuerKontext(browser);
+    await seite.goto(BASE + "#/film/27205");
+    await seite.getByRole("heading", { name: "Inception", exact: true }).waitFor();
+    assert.equal(await seite.getByRole("heading", { name: "Besetzung" }).count(), 0);
+    ohneFehler(log);
+    await ctx.close();
+  }
+  {
+    const { ctx, seite, log } = await neuerKontext(browser);
+    log.movieStatus = 400;
+    await seite.goto(BASE + "#/film/603");
+    await seite.getByRole("heading", { name: "Matrix", exact: true }).waitFor();
+    await seite.getByText("Durchschnitt aus 2 Bewertungen").waitFor();
+    assert.equal(await seite.getByRole("heading", { name: "Besetzung" }).count(), 0, "ohne Besetzung, aber ohne Fehlerseite");
+    assert.ok(log.proxy.some((p) => p.body.action === "movies"), "Rückgriff auf die normale Filmabfrage");
+    await ctx.close();
+  }
 });
 
 await fall("Filmseite: unbekannte Nummer und kaputte Adresse", async () => {

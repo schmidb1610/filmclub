@@ -66,6 +66,9 @@ Deno.test("Eingabe: ungültige Anfragen werden abgewiesen", () => {
     { action: "movies", ids: ["603"] }, { action: "movies", ids: ["603/credits"] },
     { action: "movies", ids: ["../account"] }, { action: "movies", ids: [3_000_000_000] },
     { action: "movies", ids: [null] },
+    { action: "movie" }, { action: "movie", id: 0 }, { action: "movie", id: -1 }, { action: "movie", id: 1.5 },
+    { action: "movie", id: "603" }, { action: "movie", id: "603/credits" }, { action: "movie", id: [603] },
+    { action: "movie", id: 3_000_000_000 },
   ];
   for (const s of schlecht) assertFalse(pruefeAnfrage(s).ok, `sollte abgewiesen werden: ${JSON.stringify(s)}`);
 });
@@ -134,6 +137,58 @@ Deno.test("Filmliste: Felder, Genres als Namen, 404 und Fehler getrennt, alle ID
   });
   assertEquals(aufrufe.map((a) => a.url.pathname).sort(), ["/3/movie/500", "/3/movie/603", "/3/movie/999"]);
   assert(aufrufe.every((a) => a.url.searchParams.get("language") === "de-DE"));
+});
+
+Deno.test("Einzelfilm mit Besetzung: feste Adresse, nur 12 Darsteller nach Rang, nur erlaubte Felder, Regie ohne Doppelte", async () => {
+  const cast = Array.from({ length: 15 }, (_, i) => ({
+    id: 1000 + i, name: `Darsteller ${i}`, character: `Rolle ${i}`, order: 14 - i, // absichtlich verkehrt herum
+    profile_path: i === 0 ? "http://boese.example/x.jpg" : `/p${i}.jpg`, popularity: 5, gender: 2, credit_id: "abc",
+  }));
+  const crew = [
+    { id: 1, name: "Lana Wachowski", job: "Director", department: "Directing" },
+    { id: 2, name: "Lilly Wachowski", job: "Director" },
+    { id: 1, name: "Lana Wachowski", job: "Director" }, // doppelt
+    { id: 3, name: "Kamerafrau", job: "Director of Photography" },
+    { id: 4, name: "Produzent", job: "Producer" },
+  ];
+  const { abruf, aufrufe } = tmdbAttrappe({ "/3/movie/603": { body: { ...matrix, credits: { cast, crew } } } });
+  const kosten: number[] = [];
+  const res = await bearbeite(post({ action: "movie", id: 603 }), {
+    ratenLimit: (k) => { kosten.push(k); return Promise.resolve(true); }, token: TOKEN, abruf,
+  });
+  assertEquals(res.status, 200);
+  const text = await res.text();
+  assertFalse(text.includes(TOKEN));
+  const body = JSON.parse(text);
+  assertEquals(Object.keys(body).sort(),
+    ["cast", "directors", "genres", "id", "original_title", "overview", "poster_path", "release_date", "runtime", "title"]);
+  assertEquals(body.cast.length, 12);
+  assertEquals(body.cast[0].name, "Darsteller 14", "nach Rang sortiert (order 0 zuerst)");
+  assertEquals(Object.keys(body.cast[0]).sort(), ["character", "id", "name", "profile_path"]);
+  assertEquals(body.cast.find((c: { id: number }) => c.id === 1000), undefined, "Rang 14 fällt weg (nur 12)");
+  assertEquals(body.directors, ["Lana Wachowski", "Lilly Wachowski"]);
+  assertEquals(kosten, [1]);
+  assertEquals(aufrufe.length, 1);
+  assertEquals(aufrufe[0].url.pathname, "/3/movie/603");
+  assertEquals(aufrufe[0].url.searchParams.get("append_to_response"), "credits");
+  assertEquals(aufrufe[0].url.searchParams.get("language"), "de-DE");
+});
+
+Deno.test("Einzelfilm: fremde Bildadresse wird verworfen, fehlende Besetzung ergibt leere Listen, 404 wird weitergereicht", async () => {
+  const { abruf } = tmdbAttrappe({
+    "/3/movie/1": { body: { id: 1, title: "A", credits: { cast: [{ id: 5, name: "X", order: 0, profile_path: "https://boese.example/a.jpg" }] } } },
+    "/3/movie/2": { body: { id: 2, title: "B" } },
+  });
+  const dep = { ratenLimit: () => Promise.resolve(true), token: TOKEN, abruf };
+  const a = await (await bearbeite(post({ action: "movie", id: 1 }), dep)).json();
+  assertEquals(a.cast[0].profile_path, null);
+  assertEquals(a.cast[0].character, "");
+  const b = await (await bearbeite(post({ action: "movie", id: 2 }), dep)).json();
+  assertEquals(b.cast, []);
+  assertEquals(b.directors, []);
+  const res = await bearbeite(post({ action: "movie", id: 999 }), dep);
+  assertEquals(res.status, 404);
+  assertEquals(await res.json(), { error: "Film nicht gefunden" });
 });
 
 Deno.test("Filmliste: fallen alle Abrufe aus, kommt 502 ohne Einzelheiten", async () => {

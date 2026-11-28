@@ -189,6 +189,14 @@ input:focus, textarea:focus { outline: none; border-color: #fff; }
 .overview { margin-top: 20px; color: #d1d1d6; max-width: 70ch; }
 .stack { display: grid; gap: 16px; margin-top: 20px; }
 
+/* Besetzung: auf dem Handy seitlich wischen, auf dem Desktop umbrechen */
+.cast { display: flex; gap: 14px; overflow-x: auto; margin: 0 -4px; padding: 2px 4px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.person { flex: 0 0 104px; scroll-snap-align: start; }
+.person .art { border-radius: 14px; }
+.person .initialen { font-size: 26px; font-weight: 700; color: rgba(255, 255, 255, .8); }
+.person .name { margin-top: 8px; font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.person .rolle { margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+
 .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .scale button {
   min-height: 48px; border-radius: var(--r-sm); border: 0; background: var(--surface-2);
@@ -235,6 +243,8 @@ input:focus, textarea:focus { outline: none; border-color: #fff; }
   .item { grid-template-columns: 76px 1fr; }
   .scale { grid-template-columns: repeat(10, 1fr); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .cast { flex-wrap: wrap; overflow: visible; gap: 18px; }
+  .person { flex-basis: 122px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

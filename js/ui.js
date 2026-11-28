@@ -20,6 +20,34 @@ export function poster(film) {
   );
 }
 
+const PROFIL_BASIS = "https://image.tmdb.org/t/p/w185";
+
+export function profilbildUrl(pfad) {
+  return typeof pfad === "string" && POSTER_MUSTER.test(pfad) ? PROFIL_BASIS + pfad : null;
+}
+
+/** „Keanu Reeves" → „KR". Für Personen ohne Foto. */
+export function initialen(name) {
+  const teile = String(name ?? "").split(/\s+/).filter(Boolean);
+  if (!teile.length) return "?";
+  const erste = Array.from(teile[0])[0];
+  const letzte = teile.length > 1 ? Array.from(teile[teile.length - 1])[0] : "";
+  return (erste + letzte).toUpperCase();
+}
+
+export function personKarte(person) {
+  const url = profilbildUrl(person.profile_path);
+  return h("div", { class: "person", role: "listitem" },
+    h("div", { class: "art" },
+      url
+        ? h("img", { src: url, alt: `Foto: ${person.name}`, loading: "lazy", decoding: "async", width: 185, height: 278 })
+        : h("span", { class: "initialen", "aria-hidden": "true", text: initialen(person.name) }),
+    ),
+    h("div", { class: "name", text: person.name }),
+    person.character ? h("div", { class: "rolle", text: person.character }) : null,
+  );
+}
+
 export function jahr(film) {
   const j = String(film?.release_date ?? "").slice(0, 4);
   return /^\d{4}$/.test(j) ? j : "";

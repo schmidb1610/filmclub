@@ -1,10 +1,12 @@
 // Filmclub · tmdb-proxy · Logik (ohne Anmeldung und ohne Supabase-Anbindung, daher testbar)
 //
-// Der Browser schickt nur zwei Arten von Anfragen:
+// Der Browser schickt nur drei Arten von Anfragen:
 //   { "action": "search", "query": "Matrix", "page": 1 }   -> TMDB search/movie
 //   { "action": "movies", "ids": [603, 604] }              -> TMDB movie/{id}, je ID ein Abruf
+//   { "action": "movie", "id": 603 }                       -> TMDB movie/{id} samt Besetzung und Regie
+//                                                             (append_to_response=credits, derselbe Endpunkt)
 // Mehr gibt es nicht. Der Pfad zu TMDB wird nie aus Browser-Eingaben gebaut, sondern aus
-// diesen zwei festen Mustern, und IDs müssen ganze Zahlen sein.
+// diesen festen Mustern, und IDs müssen ganze Zahlen sein.
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const SPRACHE = "de-DE";
@@ -12,12 +14,15 @@ const MAX_QUERY_LAENGE = 100;
 const MAX_SEITE = 10;
 const MAX_IDS = 20;
 const MAX_ID_WERT = 2_000_000_000;
+const MAX_DARSTELLER = 12;
+const MAX_REGIE = 4;
 const MAX_BODY_ZEICHEN = 2000;
 const TMDB_TIMEOUT_MS = 8000;
 
 export type Anfrage =
   | { action: "search"; query: string; page: number }
-  | { action: "movies"; ids: number[] };
+  | { action: "movies"; ids: number[] }
+  | { action: "movie"; id: number };
 
 export type Pruefung =
   | { ok: true; anfrage: Anfrage }
@@ -54,7 +59,14 @@ export function pruefeAnfrage(roh: unknown): Pruefung {
     return { ok: true, anfrage: { action: "movies", ids: [...new Set(o.ids as number[])] } };
   }
 
-  return { ok: false, fehler: "action muss 'search' oder 'movies' sein" };
+  if (o.action === "movie") {
+    if (!Number.isInteger(o.id) || (o.id as number) < 1 || (o.id as number) > MAX_ID_WERT) {
+      return { ok: false, fehler: "id muss eine ganze positive Zahl sein" };
+    }
+    return { ok: true, anfrage: { action: "movie", id: o.id as number } };
+  }
+
+  return { ok: false, fehler: "action muss 'search', 'movies' oder 'movie' sein" };
 }
 
 // --- Felder, die der Browser bekommt (alles andere aus der TMDB-Antwort wird verworfen) ---
@@ -93,6 +105,42 @@ export function detail(f: Record<string, unknown>): FilmDetail {
     ? f.genres.map((g) => text((g as Record<string, unknown>)?.name)).filter((n) => n !== "")
     : [];
   return { ...kurz(f), runtime: zahlOderNull(f.runtime), genres };
+}
+
+export type Darsteller = {
+  id: number;
+  name: string;
+  character: string;
+  profile_path: string | null;
+};
+
+export type FilmMitBesetzung = FilmDetail & {
+  cast: Darsteller[];
+  directors: string[];
+};
+
+/** Detaildaten plus die ersten Darsteller (nach Rang im Abspann) und die Regie. */
+export function mitBesetzung(f: Record<string, unknown>): FilmMitBesetzung {
+  const credits = (typeof f.credits === "object" && f.credits !== null ? f.credits : {}) as Record<string, unknown>;
+  const cast = (Array.isArray(credits.cast) ? credits.cast : []) as Record<string, unknown>[];
+  const crew = (Array.isArray(credits.crew) ? credits.crew : []) as Record<string, unknown>[];
+
+  const rang = (c: Record<string, unknown>) => (typeof c.order === "number" ? c.order : Number.MAX_SAFE_INTEGER);
+  const darsteller: Darsteller[] = cast
+    .filter((c) => Number.isInteger(c?.id) && text(c.name) !== "")
+    .sort((a, b) => rang(a) - rang(b))
+    .slice(0, MAX_DARSTELLER)
+    .map((c) => ({
+      id: c.id as number,
+      name: text(c.name),
+      character: text(c.character),
+      profile_path: pfadOderNull(c.profile_path),
+    }));
+
+  const regie = [...new Set(crew.filter((c) => c?.job === "Director").map((c) => text(c.name)).filter((n) => n !== ""))]
+    .slice(0, MAX_REGIE);
+
+  return { ...detail(f), cast: darsteller, directors: regie };
 }
 
 // --- Abruf bei TMDB ---
@@ -168,7 +216,7 @@ export async function bearbeite(req: Request, dep: Abhaengigkeiten): Promise<Res
 
   // Begrenzung: Jeder TMDB-Abruf zählt. Bei einem Fehler der Prüfung wird abgelehnt,
   // nicht durchgelassen („fail closed").
-  const kosten = a.action === "search" ? 1 : a.ids.length;
+  const kosten = a.action === "movies" ? a.ids.length : 1;
   let erlaubt: boolean;
   try {
     erlaubt = await dep.ratenLimit(kosten);
@@ -196,6 +244,11 @@ export async function bearbeite(req: Request, dep: Abhaengigkeiten): Promise<Res
       });
     }
 
+    if (a.action === "movie") {
+      const daten = await tmdbGet(`/movie/${a.id}`, { append_to_response: "credits" }, dep.token, dep.abruf);
+      return antwort(200, mitBesetzung(daten));
+    }
+
     // action === "movies": alle IDs gleichzeitig holen
     const ergebnisse = await Promise.allSettled(
       a.ids.map((id) => tmdbGet(`/movie/${id}`, {}, dep.token!, dep.abruf)),
@@ -217,6 +270,7 @@ export async function bearbeite(req: Request, dep: Abhaengigkeiten): Promise<Res
     }
     return antwort(200, { movies, missing, failed });
   } catch (e) {
+    if (e instanceof TmdbFehler && e.status === 404) return antwort(404, { error: "Film nicht gefunden" });
     console.error("TMDB-Abruf fehlgeschlagen:", e instanceof Error ? e.message : e);
     return antwort(502, { error: "TMDB nicht erreichbar" });
   }
