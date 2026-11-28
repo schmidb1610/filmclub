@@ -99,3 +99,22 @@ liefern. Ausgaben und Oberfläche vor „erledigt" selbst prüfen. Commits nur a
   dazu Darstellerseiten und Streaming-Angebote (TMDB watch/providers, Quelle „JustWatch" nennen).
   Bewertungen von IMDb, Rotten Tomatoes und Letterboxd: keine offizielle Schnittstelle für private
   Projekte; vorerst nur Verweise (Entscheidung offen). Trailer als Verweis, nicht eingebettet.
+
+## Entscheidungen 2026-11-28 (Ben)
+
+- **Bewertungen Dritter:** nur die TMDB-Wertung und Verweise („Auf IMDb ansehen" über die IMDb-ID von TMDB,
+  „Auf Letterboxd ansehen", „Auf Rotten Tomatoes suchen"). Keine Zahlen von IMDb, Rotten Tomatoes oder
+  Letterboxd: OMDb und MDBList haben keine belegbare Lizenz dafür, die Ursprungsanbieter verbieten die
+  Weitergabe, und eine Quellenangabe ersetzt keine Erlaubnis. Idee für später: Zahlen mit Quellenangabe,
+  nur wenn eine Quelle die Nutzung erlaubt oder lizenziert.
+- **Trailer:** nur als Verweis, nicht eingebettet. **Streaming:** Deutschland, Quelle „JustWatch" nennen.
+- **Mailversand:** bleibt bei einem eigenen Gmail-Konto (App-Passwort). Offener Punkt für die
+  Datenschutzprüfung: Für ein kostenloses Gmail-Konto gibt es keinen Auftragsverarbeitungsvertrag.
+  Ein Wechsel (eigene Domain mit Brevo) betrifft nur die SMTP-Einstellungen im Supabase-Dashboard.
+- **Supabase-Client** wird mitgeliefert (`js/vendor/`), kein CDN mehr; CSP erlaubt Skripte nur von der Seite.
+- **Reihenfolge:** erst Phase 4 (Datenschutz-Entwurf, README, GitHub Pages), danach Erweiterungen in Paketen:
+  (1) Filmseite komplett (alle TMDB-Felder, Streaming, Verweise, Trailer-Link), (2) Darstellerseiten
+  (`person/{id}` und `person/{id}/movie_credits` im Proxy, Biografie mit Rückgriff auf Englisch).
+  Die Datenschutzerklärung nach jeder Erweiterung ergänzen.
+- `datenschutz.html` ist ein Entwurf mit Platzhaltern in eckigen Klammern. Vor dem Veröffentlichen die
+  Angaben zum Verantwortlichen ausfüllen: `grep -n "ERGÄNZEN" datenschutz.html` muss leer sein.

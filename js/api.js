@@ -1,7 +1,8 @@
 // Filmclub · alle Zugriffe auf Supabase (Anmeldung, Datenbank) und auf den TMDB-Proxy.
 // Die Oberfläche spricht nur mit dieser Datei. Zugriffsrechte setzt die Datenbank durch
 // (Row Level Security); dieser Code ist nur der Bote.
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
+// Der Client liegt im Projekt (js/vendor/), nicht auf einem CDN: siehe js/vendor/README.md
+import { createClient } from "./vendor/supabase-js.min.js";
 import { CONFIG } from "./config.js";
 
 export const supabase = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {

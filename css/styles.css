@@ -226,6 +226,14 @@ input:focus, textarea:focus { outline: none; border-color: #fff; }
 .zone h2 { color: var(--danger); }
 .zone p { color: var(--muted); margin-top: 8px; }
 
+/* Textseiten (Datenschutz) */
+.prose { max-width: 760px; }
+.prose h2 { font-size: 19px; margin: 32px 0 10px; }
+.prose p, .prose li { color: #d1d1d6; }
+.prose p + p, .prose ul + p { margin-top: 12px; }
+.prose ul { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 10px; }
+.prose a { text-underline-offset: 3px; }
+
 /* Fußzeile */
 .footer { border-top: 1px solid var(--line); padding: 8px 0 calc(24px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 14px; }
 .about summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }

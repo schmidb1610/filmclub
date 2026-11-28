@@ -503,14 +503,32 @@ await fall("Abmelden führt zur Anmeldeseite; Fußzeile mit TMDB-Hinweis immer v
   await ctx.close();
 });
 
-await fall("Keine Anfragen an fremde Server außer Supabase, jsDelivr und TMDB-Bilder", async () => {
+await fall("Datenschutzseite: erreichbar aus der Fußzeile, ohne Fehler, ohne fremde Anfragen, Rückweg", async () => {
+  const { ctx, seite, log } = await neuerKontext(browser, { eingeloggt: false });
+  const fremd = [];
+  seite.on("request", (r) => { const u = new URL(r.url()); if (u.protocol.startsWith("http") && u.hostname !== "localhost") fremd.push(u.hostname); });
+  await seite.goto(BASE);
+  await seite.getByText("Über diese Seite").click();
+  await seite.getByRole("link", { name: "Datenschutzerklärung" }).click();
+  await seite.getByRole("heading", { name: "Datenschutzerklärung", level: 1 }).waitFor();
+  for (const w of ["Supabase", "Google", "GitHub", "TMDB"]) await seite.getByText(w).first().waitFor();
+  assert.equal(await seite.locator('meta[name="robots"]').getAttribute("content"), "noindex, nofollow");
+  await seite.screenshot({ path: `${SHOTS}/14-datenschutz-mobil.png`, fullPage: true });
+  assert.deepEqual(fremd, [], "die Datenschutzseite fragt keinen fremden Server an");
+  await seite.getByRole("link", { name: "← Zurück zum Filmclub" }).click();
+  await seite.getByRole("heading", { name: "Filmclub" }).waitFor();
+  ohneFehler(log);
+  await ctx.close();
+});
+
+await fall("Keine Anfragen an fremde Server außer Supabase und TMDB-Bilder (kein CDN mehr)", async () => {
   const { ctx, seite, log } = await neuerKontext(browser);
   const hosts = new Set();
   seite.on("request", (r) => { const u = new URL(r.url()); if (u.protocol.startsWith("http") && u.hostname !== "localhost") hosts.add(u.hostname); });
   await seite.goto(BASE);
   await seite.locator(".list .item").first().waitFor();
   await seite.locator("img").first().waitFor({ state: "attached" });
-  assert.deepEqual([...hosts].sort(), ["cdn.jsdelivr.net", "esietufaxvkscgidaqvy.supabase.co", "image.tmdb.org"]);
+  assert.deepEqual([...hosts].sort(), ["esietufaxvkscgidaqvy.supabase.co", "image.tmdb.org"]);
   await ctx.close();
 });
 
