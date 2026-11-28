@@ -47,6 +47,7 @@ const BESETZUNG = {
     directors: ["Lana Wachowski", "Lilly Wachowski"],
   },
 };
+const normName = (n) => String(n).trim().replace(/\s+/g, " ").toLowerCase();
 const kurz = ({ id, title, original_title, release_date, poster_path, overview }) => ({ id, title, original_title, release_date, poster_path, overview });
 
 function neueDb({ profil }) {
@@ -148,6 +149,7 @@ async function neuerKontext(browser, { eingeloggt = true, profil = true, viewpor
       }
       if (m === "POST") {
         const row = JSON.parse(req.postData());
+        if (tab === "profiles" && rows.some((r) => normName(r.display_name) === normName(row.display_name))) return json(route, 409, { code: "23505", message: "duplicate key value violates unique constraint \"profiles_display_name_eindeutig\"" });
         const eindeutig = tab === "ratings" ? ["user_id", "tmdb_id"] : tab === "watchlist" ? ["user_id", "tmdb_id"] : ["id"];
         if (rows.some((r) => eindeutig.every((k) => r[k] === row[k]))) return json(route, 409, { code: "23505", message: "duplicate key" });
         const neu = { id: tab === "ratings" ? `r${rows.length + 10}` : row.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), added_at: new Date().toISOString(), ...row };
@@ -157,6 +159,7 @@ async function neuerKontext(browser, { eingeloggt = true, profil = true, viewpor
       if (m === "PATCH") {
         const body = JSON.parse(req.postData());
         const hit = rows.filter(trifft);
+        if (tab === "profiles" && body.display_name && rows.some((r) => !hit.includes(r) && normName(r.display_name) === normName(body.display_name))) return json(route, 409, { code: "23505", message: "duplicate" });
         hit.forEach((r) => Object.assign(r, body, { updated_at: new Date().toISOString() }));
         return wants ? json(route, 200, hit.map((r) => ({ id: r.id }))) : route.fulfill({ status: 204, headers: cors });
       }
@@ -240,6 +243,36 @@ await fall("Erste Anmeldung: Anzeigename wählen legt Profil an", async () => {
   assert.equal(await seite.locator("#topbar").isVisible(), true);
   ohneFehler(log);
   await ctx.close();
+});
+
+await fall("Anzeigename schon vergeben: bei der ersten Anmeldung und im Profil", async () => {
+  {
+    const { ctx, seite, log } = await neuerKontext(browser, { profil: false });
+    await seite.goto(BASE);
+    await seite.getByLabel("Anzeigename").fill("  aNNa ");
+    await seite.getByRole("button", { name: "Weiter" }).click();
+    await seite.getByText("Dieser Name ist schon vergeben").waitFor();
+    assert.equal(log.db.profiles.some((p) => p.id === ME.id), false, "kein Profil angelegt");
+    await seite.getByLabel("Anzeigename").fill("Ben");
+    await seite.getByRole("button", { name: "Weiter" }).click();
+    await seite.getByRole("heading", { name: "Hallo, Ben" }).waitFor();
+    // erlaubt ist nur die eine Browser-Meldung zur abgewiesenen Anfrage (HTTP 409), sonst nichts
+    assert.deepEqual(log.fehler.filter((f) => !/favicon|409/.test(f)), []);
+    await ctx.close();
+  }
+  {
+    const { ctx, seite, log } = await neuerKontext(browser);
+    await seite.goto(BASE + "#/profil");
+    await seite.getByRole("textbox", { name: "Anzeigename" }).fill("TOM");
+    await seite.getByRole("button", { name: "Namen speichern" }).click();
+    await seite.getByText("Dieser Name ist schon vergeben").waitFor();
+    assert.equal(log.db.profiles.find((p) => p.id === ME.id).display_name, "Ben", "Name unverändert");
+    await seite.getByRole("textbox", { name: "Anzeigename" }).fill("BEN");
+    await seite.getByRole("button", { name: "Namen speichern" }).click();
+    await seite.getByText("Name gespeichert.").waitFor();
+    assert.equal(log.db.profiles.find((p) => p.id === ME.id).display_name, "BEN", "eigene Schreibweise darf sich ändern");
+    await ctx.close();
+  }
 });
 
 await fall("Startseite: Feed mit Titeln, Du/Freunde, Spoilerhinweis, Merkliste; Proxy-Aufrufe gebündelt", async () => {

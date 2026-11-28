@@ -28,7 +28,7 @@ export function meldung(e) {
 
 function pruefe({ data, error }) {
   if (error) {
-    console.error("Datenbankfehler:", error.code, error.message);
+    if (error.code !== "23505") console.error("Datenbankfehler:", error.code, error.message); // 23505 = „gibt es schon", ein normaler Fall
     const e = new AppFehler("db", "Die Daten konnten nicht geladen oder gespeichert werden.");
     e.code = error.code;
     throw e;
@@ -85,14 +85,27 @@ export async function meinProfil() {
   return pruefe(await supabase.from("profiles").select("id, display_name, created_at").eq("id", id).maybeSingle());
 }
 
+// Die Datenbank erlaubt jeden Anzeigenamen nur einmal (ohne Groß-/Kleinschreibung, Migration 5).
+async function mitNamensPruefung(aktion) {
+  try {
+    return await aktion();
+  } catch (e) {
+    if (e?.code === "23505") throw new AppFehler("db", "Dieser Name ist schon vergeben. Bitte wähle einen anderen.");
+    throw e;
+  }
+}
+
 export async function profilAnlegen(name) {
   const id = await meineId();
-  pruefe(await supabase.from("profiles").insert({ id, display_name: pruefeName(name) }));
+  const sauber = pruefeName(name);
+  await mitNamensPruefung(async () => pruefe(await supabase.from("profiles").insert({ id, display_name: sauber })));
 }
 
 export async function nameAendern(name) {
   const id = await meineId();
-  const zeilen = pruefe(await supabase.from("profiles").update({ display_name: pruefeName(name) }).eq("id", id).select("id"));
+  const sauber = pruefeName(name);
+  const zeilen = await mitNamensPruefung(async () =>
+    pruefe(await supabase.from("profiles").update({ display_name: sauber }).eq("id", id).select("id")));
   if (!zeilen.length) throw new AppFehler("db", "Der Name konnte nicht geändert werden.");
 }
 

@@ -23,15 +23,16 @@ do $test$
 declare
   a constant uuid := '11111111-1111-1111-1111-111111111111';
   b constant uuid := '22222222-2222-2222-2222-222222222222';
+  c constant uuid := '33333333-3333-3333-3333-333333333333';
   n   int;
   s   smallint;
   t1  timestamptz;
   t2  timestamptz;
 begin
   -- Aufräumen (falls ein früherer Lauf abgebrochen wurde) und Test-Konten anlegen.
-  delete from auth.users where id in (a, b);
+  delete from auth.users where id in (a, b, c);
   insert into auth.users (id, email)
-    values (a, 'test-a@example.invalid'), (b, 'test-b@example.invalid');
+    values (a, 'test-a@example.invalid'), (b, 'test-b@example.invalid'), (c, 'test-c@example.invalid');
 
   ---------------------------------------------------------------- nicht eingeloggt
   set local role anon;
@@ -300,10 +301,54 @@ begin
                                    public.tmdb_rate_limit(20) = false, 'Antwort der Funktion bei 121');
   reset role;
 
-  -- Testdaten von A entfernen (B ist bereits weg); die Fremdschlüssel räumen den Rest auf.
-  delete from auth.users where id = a;
+  ---------------------------------------------------------------- eindeutige Anzeigenamen (Migration 5)
+  -- A heißt „Test A". C versucht, denselben Namen in anderer Schreibweise zu bekommen.
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
 
-  select count(*) into n from public.tmdb_usage where user_id in (a, b);
+  begin
+    insert into public.profiles (id, display_name) values (c, 'test a');
+    insert into testergebnis values (39, 'C wählt „test a" (A heißt „Test A")', false, 'Name wurde doppelt vergeben');
+  exception when unique_violation then
+    insert into testergebnis values (39, 'C wählt „test a": abgewiesen (Groß-/Kleinschreibung egal)', true, sqlerrm);
+  when others then
+    insert into testergebnis values (39, 'C wählt „test a": abgewiesen, aber mit falschem Grund', false, sqlerrm);
+  end;
+
+  begin
+    insert into public.profiles (id, display_name) values (c, '  TEST    A ');
+    insert into testergebnis values (40, 'C wählt „  TEST    A " (Leerzeichen)', false, 'Name wurde doppelt vergeben');
+  exception when unique_violation then
+    insert into testergebnis values (40, 'C wählt „  TEST    A ": abgewiesen (Leerzeichen egal)', true, sqlerrm);
+  when others then
+    insert into testergebnis values (40, 'C wählt „  TEST    A ": abgewiesen, aber mit falschem Grund', false, sqlerrm);
+  end;
+
+  begin
+    insert into public.profiles (id, display_name) values (c, 'Test C');
+    insert into testergebnis values (41, 'C wählt einen freien Namen', true, 'angelegt');
+  exception when others then
+    insert into testergebnis values (41, 'C wählt einen freien Namen', false, sqlerrm);
+  end;
+
+  begin
+    update public.profiles set display_name = 'TEST a' where id = c;
+    insert into testergebnis values (42, 'C benennt sich in „TEST a" um', false, 'Name wurde doppelt vergeben');
+  exception when unique_violation then
+    insert into testergebnis values (42, 'C benennt sich in „TEST a" um: abgewiesen', true, sqlerrm);
+  when others then
+    insert into testergebnis values (42, 'C benennt sich in „TEST a" um: abgewiesen, aber mit falschem Grund', false, sqlerrm);
+  end;
+
+  update public.profiles set display_name = 'TEST C' where id = c;
+  get diagnostics n = row_count;
+  insert into testergebnis values (43, 'C ändert nur die Schreibweise des eigenen Namens („TEST C")', n = 1, n || ' Zeile geändert');
+  reset role;
+
+  -- Testdaten von A und C entfernen (B ist bereits weg); die Fremdschlüssel räumen den Rest auf.
+  delete from auth.users where id in (a, c);
+
+  select count(*) into n from public.tmdb_usage where user_id in (a, b, c);
   insert into testergebnis values (38, 'Zähler-Einträge der Test-Konten sind mitgelöscht', n = 0, n || ' Zeilen übrig');
 end
 $test$;

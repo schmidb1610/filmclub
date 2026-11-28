@@ -89,7 +89,13 @@ liefern. Ausgaben und Oberfläche vor „erledigt" selbst prüfen. Commits nur a
   und `movie` (ein Film mit Besetzung und Regie über `append_to_response=credits`). Jede neue
   Anfrageart braucht Eingabeprüfung, Feldauswahl, Tests und eine neue Bereitstellung der Funktion.
 - **Tests:** `deno test --allow-net --allow-env supabase/tests/tmdb_proxy_test.ts` (Proxy),
-  `supabase/tests/zugriffsregeln_test.sql` im SQL Editor (Datenbank, 38 Prüfungen),
+  `supabase/tests/zugriffsregeln_test.sql` im SQL Editor (Datenbank, 43 Prüfungen),
   `cd tests/ui && npm install && npm test` (Oberfläche im Browser mit nachgebautem Backend).
 - Anmeldung nutzt den impliziten Magic-Link-Ablauf (funktioniert auch über Browsergrenzen).
   Bewertungen werden nie per Upsert geschrieben (Spaltenrechte): anlegen oder ändern, nie beides.
+- Anzeigenamen sind eindeutig (Migration 5, ohne Groß-/Kleinschreibung und mit zusammengefassten
+  Leerzeichen); die App zeigt bei 23505 „Dieser Name ist schon vergeben".
+- Ziel (Ben, 2026-11-28): alle Informationen, die TMDB zu einem Film hat, auf der eigenen Seite zeigen,
+  dazu Darstellerseiten und Streaming-Angebote (TMDB watch/providers, Quelle „JustWatch" nennen).
+  Bewertungen von IMDb, Rotten Tomatoes und Letterboxd: keine offizielle Schnittstelle für private
+  Projekte; vorerst nur Verweise (Entscheidung offen). Trailer als Verweis, nicht eingebettet.
