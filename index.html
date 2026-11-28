@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Filmclub</title>
+  <meta name="description" content="Privates Filmarchiv für Freunde.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <!-- Inhalts-Sicherheitsregeln: Skripte nur von dieser Seite und vom Supabase-Client-CDN,
+       Bilder nur von hier und von TMDB, Verbindungen nur zu Supabase. Nichts Inline. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' https://image.tmdb.org data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+  <header class="topbar" id="topbar" hidden>
+    <div class="wrap topbar-in">
+      <a class="brand" href="#/">Filmclub</a>
+      <nav class="nav" aria-label="Hauptmenü" id="nav">
+        <a href="#/" data-route="home">Start</a>
+        <a href="#/suche" data-route="suche">Suche</a>
+        <a href="#/profil" data-route="profil">Profil</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhalt" class="wrap" tabindex="-1">
+    <noscript><p class="status">Der Filmclub braucht JavaScript.</p></noscript>
+    <div id="app" aria-live="polite"></div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <details class="about">
+        <summary>Über diese Seite</summary>
+        <div class="about-body">
+          <p>Filmclub ist ein privates, nicht kommerzielles Filmarchiv für einen kleinen Freundeskreis. Keine Werbung, keine Tracker.</p>
+          <p class="tmdb-note">
+            <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">
+              <img class="tmdb-logo" src="assets/tmdb-logo.svg" alt="The Movie Database (TMDB)" width="130" height="18">
+            </a>
+            <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+          </p>
+          <p><a href="datenschutz.html">Datenschutzerklärung</a></p>
+        </div>
+      </details>
+    </div>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
