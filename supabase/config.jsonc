@@ -450,6 +450,14 @@
     }
   },
 
+  // Filmclub: Die Plattform prüft das Login-Token schon am Eingang; die Funktion prüft es
+  // zusätzlich selbst (withSupabase in index.ts).
+  "functions": {
+    "tmdb-proxy": {
+      "verify_jwt": true
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

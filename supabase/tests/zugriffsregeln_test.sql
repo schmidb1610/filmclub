@@ -243,8 +243,68 @@ begin
        + (select count(*) from public.watchlist where user_id = a) into n;
   insert into testergebnis values (30, 'Konto, Profil, Bewertung, Merkliste von A sind unberührt (4 erwartet)', n = 4, n || ' Zeilen vorhanden');
 
+  ---------------------------------------------------------------- Begrenzung der TMDB-Abrufe (Migration 4)
+  set local role anon;
+  begin
+    perform public.tmdb_rate_limit(1);
+    insert into testergebnis values (31, 'Nicht eingeloggt: Abruf-Zähler', false, 'Aufruf war möglich');
+  exception when others then
+    insert into testergebnis values (31, 'Nicht eingeloggt: Abruf-Zähler wird abgewiesen', true, sqlerrm);
+  end;
+  reset role;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  begin
+    perform 1 from public.tmdb_usage limit 1;
+    insert into testergebnis values (32, 'A liest die Zähler-Tabelle direkt', false, 'Lesen war möglich');
+  exception when others then
+    insert into testergebnis values (32, 'A liest die Zähler-Tabelle direkt: abgewiesen', true, sqlerrm);
+  end;
+
+  begin
+    perform public.tmdb_rate_limit(0);
+    insert into testergebnis values (33, 'Kosten 0 (Zähler zurückdrehen)', false, 'Aufruf ging durch');
+  exception when others then
+    insert into testergebnis values (33, 'Kosten 0: abgewiesen', true, sqlerrm);
+  end;
+
+  begin
+    perform public.tmdb_rate_limit(-5);
+    insert into testergebnis values (34, 'Negative Kosten (Zähler zurückdrehen)', false, 'Aufruf ging durch');
+  exception when others then
+    insert into testergebnis values (34, 'Negative Kosten: abgewiesen', true, sqlerrm);
+  end;
+
+  begin
+    perform public.tmdb_rate_limit(21);
+    insert into testergebnis values (35, 'Kosten 21 (mehr als 20 IDs)', false, 'Aufruf ging durch');
+  exception when others then
+    insert into testergebnis values (35, 'Kosten 21: abgewiesen', true, sqlerrm);
+  end;
+
+  -- 1 + 5 x 20 = 101 Abrufe in dieser Minute: alle erlaubt (Grenze 120).
+  declare
+    ok_alle boolean := public.tmdb_rate_limit(1);
+    i int;
+  begin
+    for i in 1..5 loop
+      ok_alle := ok_alle and public.tmdb_rate_limit(20);
+    end loop;
+    insert into testergebnis values (36, 'A darf 101 Abrufe pro Minute', ok_alle, 'alle erlaubt: ' || ok_alle);
+  end;
+
+  -- Der nächste Block mit 20 würde 121 ergeben: abgelehnt.
+  insert into testergebnis values (37, 'Beim 121. Abruf in der Minute wird abgelehnt (false erwartet)',
+                                   public.tmdb_rate_limit(20) = false, 'Antwort der Funktion bei 121');
+  reset role;
+
   -- Testdaten von A entfernen (B ist bereits weg); die Fremdschlüssel räumen den Rest auf.
   delete from auth.users where id = a;
+
+  select count(*) into n from public.tmdb_usage where user_id in (a, b);
+  insert into testergebnis values (38, 'Zähler-Einträge der Test-Konten sind mitgelöscht', n = 0, n || ' Zeilen übrig');
 end
 $test$;
 
